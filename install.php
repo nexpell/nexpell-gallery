@@ -1,6 +1,22 @@
 <?php
 
-global $_database;
+if (!function_exists('safe_query')) {
+    die('Access denied');
+}
+
+global $_database, $plugin;
+
+$modulname = 'gallery';
+$version = isset($plugin['version']) ? (string)$plugin['version'] : ($version ?? '1.0.3.3');
+$pluginName = 'Gallery';
+$pluginPath = 'includes/plugins/gallery/';
+
+if (!function_exists('gallery_sql')) {
+    function gallery_sql($value): string
+    {
+        return escape((string)$value);
+    }
+}
 
 safe_query("CREATE TABLE IF NOT EXISTS plugins_gallery_categories (
   id int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -84,19 +100,53 @@ foreach ($gallerySeedRows as $row) {
         VALUES
             ({$id}, '{$filename}', '{$title}', '{$caption}', '{$altText}', '{$tags}', '{$photographer}', '{$class}', CURRENT_TIMESTAMP, {$id}, 1)
     ");
+
+    safe_query("
+        UPDATE plugins_gallery
+        SET
+            filename = '" . gallery_sql($filename) . "',
+            title = CASE WHEN title IS NULL OR title = '' OR title = CONCAT(id, '.jpg') THEN '" . gallery_sql($title) . "' ELSE title END,
+            caption = CASE WHEN caption IS NULL OR caption = '' THEN '" . gallery_sql($caption) . "' ELSE caption END,
+            alt_text = CASE WHEN alt_text IS NULL OR alt_text = '' OR alt_text = CONCAT(id, '.jpg') THEN '" . gallery_sql($altText) . "' ELSE alt_text END,
+            tags = CASE WHEN tags IS NULL OR tags = '' THEN '" . gallery_sql($tags) . "' ELSE tags END,
+            photographer = CASE WHEN photographer IS NULL OR photographer = '' THEN '" . gallery_sql($photographer) . "' ELSE photographer END,
+            class = '" . gallery_sql($class) . "',
+            category_id = CASE WHEN category_id IS NULL OR category_id = 0 THEN 1 ELSE category_id END
+        WHERE id = " . (int)$id . "
+          AND (filename = CONCAT(" . (int)$id . ", '.jpg') OR filename = '' OR filename IS NULL)
+    ");
 }
 
 ## SYSTEM #####################################################################################################################################
 
-safe_query("
-    INSERT IGNORE INTO settings_plugins
-        (pluginID, modulname, admin_file, activate, author, website, index_link, hiddenfiles, version, path, status_display, plugin_display, widget_display, delete_display, sidebar)
+$pluginRes = safe_query("SELECT pluginID FROM settings_plugins WHERE modulname = 'gallery' LIMIT 1");
+if ($pluginRes && ($pluginRow = mysqli_fetch_assoc($pluginRes))) {
+    safe_query("UPDATE settings_plugins SET
+        admin_file = 'admin_gallery',
+        activate = 1,
+        author = 'T-Seven',
+        website = 'https://www.nexpell.de',
+        index_link = 'gallery',
+        hiddenfiles = '',
+        version = '" . gallery_sql($version) . "',
+        path = '" . gallery_sql($pluginPath) . "',
+        status_display = 1,
+        plugin_display = 1,
+        widget_display = 0,
+        delete_display = 1,
+        sidebar = 'deactivated'
+        WHERE pluginID = " . (int)$pluginRow['pluginID'] . "
+    ");
+} else {
+    safe_query("INSERT INTO settings_plugins
+        (modulname, admin_file, activate, author, website, index_link, hiddenfiles, version, path, status_display, plugin_display, widget_display, delete_display, sidebar)
     VALUES
-        ('', 'gallery', 'admin_gallery', 1, 'T-Seven', 'https://www.nexpell.de', 'gallery', '', '1.0.3.3', 'includes/plugins/gallery/', 1, 1, 0, 1, 'deactivated')
-");
+        ('gallery', 'admin_gallery', 1, 'T-Seven', 'https://www.nexpell.de', 'gallery', '', '" . gallery_sql($version) . "', '" . gallery_sql($pluginPath) . "', 1, 1, 0, 1, 'deactivated')
+    ");
+}
 
 safe_query("
-    INSERT IGNORE INTO settings_plugins_lang
+        INSERT INTO settings_plugins_lang
         (content_key, language, content, modulname, updated_at)
     VALUES
         ('plugin_name_gallery', 'de', 'Gallery', 'gallery', NOW()),
@@ -121,7 +171,7 @@ if ($galleryInstalledHasName) {
         INSERT IGNORE INTO settings_plugins_installed
             (name, modulname, description, version, author, url, folder, installed_date)
         VALUES
-            ('Gallery', 'gallery', 'With this plugin you can display a gallery on the website.', '1.0.3.3', 'T-Seven', 'https://www.nexpell.de', 'gallery', NOW())
+            ('Gallery', 'gallery', 'With this plugin you can display a gallery on the website.', '" . gallery_sql($version) . "', 'T-Seven', 'https://www.nexpell.de', 'gallery', NOW())
         ON DUPLICATE KEY UPDATE
             name = VALUES(name),
             description = VALUES(description),
@@ -136,7 +186,7 @@ if ($galleryInstalledHasName) {
         INSERT IGNORE INTO settings_plugins_installed
             (modulname, description, version, author, url, folder, installed_date)
         VALUES
-            ('gallery', 'With this plugin you can display a gallery on the website.', '1.0.3.3', 'T-Seven', 'https://www.nexpell.de', 'gallery', NOW())
+            ('gallery', 'With this plugin you can display a gallery on the website.', '" . gallery_sql($version) . "', 'T-Seven', 'https://www.nexpell.de', 'gallery', NOW())
         ON DUPLICATE KEY UPDATE
             description = VALUES(description),
             version = VALUES(version),
@@ -152,14 +202,21 @@ if ($galleryInstalledHasName) {
 $linkID = 0;
 $linkRes = safe_query("
     SELECT linkID FROM navigation_dashboard_links
-    WHERE modulname = 'gallery' AND url = 'admincenter.php?site=admin_gallery'
+    WHERE modulname = 'gallery'
     ORDER BY linkID ASC LIMIT 1
 ");
 if ($linkRes && ($linkRow = mysqli_fetch_assoc($linkRes))) {
     $linkID = (int) ($linkRow['linkID'] ?? 0);
+    safe_query("
+        UPDATE navigation_dashboard_links SET
+            catID = 9,
+            url = 'admincenter.php?site=admin_gallery',
+            sort = 1
+        WHERE linkID = " . $linkID . "
+    ");
 } else {
     safe_query("
-        INSERT IGNORE INTO navigation_dashboard_links
+        INSERT INTO navigation_dashboard_links
             (catID, modulname, url, sort)
         VALUES
             (9, 'gallery', 'admincenter.php?site=admin_gallery', 1)
@@ -169,7 +226,7 @@ if ($linkRes && ($linkRow = mysqli_fetch_assoc($linkRes))) {
 
 if ($linkID > 0) {
     safe_query("
-        INSERT IGNORE INTO navigation_dashboard_lang
+        INSERT INTO navigation_dashboard_lang
             (content_key, language, content, modulname, updated_at)
         VALUES
             ('nav_link_{$linkID}', 'de', 'Gallery', 'gallery', NOW()),
@@ -185,14 +242,23 @@ if ($linkID > 0) {
 $snavID = 0;
 $snavRes = safe_query("
     SELECT snavID FROM navigation_website_sub
-    WHERE modulname = 'gallery' AND url = 'index.php?site=gallery'
+    WHERE modulname = 'gallery'
     ORDER BY snavID ASC LIMIT 1
 ");
 if ($snavRes && ($snavRow = mysqli_fetch_assoc($snavRes))) {
     $snavID = (int) ($snavRow['snavID'] ?? 0);
+    safe_query("
+        UPDATE navigation_website_sub SET
+            mnavID = 4,
+            url = 'index.php?site=gallery',
+            sort = 1,
+            indropdown = 1,
+            last_modified = NOW()
+        WHERE snavID = " . $snavID . "
+    ");
 } else {
     safe_query("
-        INSERT IGNORE INTO navigation_website_sub
+        INSERT INTO navigation_website_sub
             (mnavID, modulname, url, sort, indropdown, last_modified)
         VALUES
             (4, 'gallery', 'index.php?site=gallery', 1, 1, NOW())
@@ -202,7 +268,7 @@ if ($snavRes && ($snavRow = mysqli_fetch_assoc($snavRes))) {
 
 if ($snavID > 0) {
     safe_query("
-        INSERT IGNORE INTO navigation_website_lang
+        INSERT INTO navigation_website_lang
             (content_key, language, content, modulname, updated_at)
         VALUES
             ('nav_sub_{$snavID}', 'de', 'Gallery', 'gallery', NOW()),
@@ -220,4 +286,3 @@ safe_query("
   INSERT IGNORE INTO user_role_admin_navi_rights (id, roleID, type, modulname)
   VALUES ('', 1, 'link', 'gallery')
 ");
-?>
