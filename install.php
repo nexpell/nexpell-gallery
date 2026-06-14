@@ -98,4 +98,5 @@ VALUES
 (9,'img_6883919ad6c13.jpg','Steinbogen an der Küste','Brandung rollt gegen einen natürlichen Felsbogen an einer rauen Küste.','Natürlicher Steinbogen an rauer Küste mit Brandung','küste,fels,meer,brandung','Jon Maren','',NOW(),9,1),
 (10,'img_688391a5ecfa1.jpg','Laternenweg im Altstadtregen','Ein enger Gassenweg wird von warmen Laternen in nassem Kopfsteinpflaster gespiegelt.','Nasse Altstadtgasse mit warmen Laternen bei Regen','altstadt,regen,laternen,gasse','Isla Verne','',NOW(),10,1),
 (11,'img_688391b3c986c.jpg','Schwarzsee im Nordwind','Dunkles Wasser liegt unter schnellen Wolken und kühlem Wind am Ufer.','Dunkler See unter schnellen Wolken und kühlem Wind','see,wolken,wasser,nordwind','Riven Ash','wide',NOW(),11,1),
-(12,'img_688391be98734.jpg','Treppenhaus aus Licht','Helles Seitenlicht zeichnet grafische Linien über ein minimalistisches Treppenhaus.','Minimalistisches Treppenhaus mit starkem Seitenlicht','architektur,licht,linien,interior','Nila Crest','',NOW(),12,1)";
+(12,'img_688391be98734.jpg','Treppenhaus aus Licht','Helles Seitenlicht zeichnet grafische Linien über ein minimalistisches Treppenhaus.','Minimalistisches Treppenhaus mit starkem Seitenlicht','architektur,licht,linien,interior','Nila Crest','',NOW(),12,1)
+");
